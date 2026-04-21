@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b1020" />
+<title>Coherent Breathwork</title>
+<style>
+  :root {
+    --bg-1: #0b1020;
+    --bg-2: #111936;
+    --fg: #e9efff;
+    --muted: #8794c0;
+    --accent: #7cc6ff;
+    --accent-2: #a78bfa;
+    --danger: #ff8a8a;
+    --ring: rgba(255,255,255,0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(1200px 900px at 50% 10%, var(--bg-2), var(--bg-1) 60%);
+    color: var(--fg);
+    font: 500 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  body {
+    display: flex; flex-direction: column;
+    min-height: 100svh;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px;
+  }
+  h1 {
+    font-size: 15px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted); margin: 0;
+  }
+  .timer { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; }
+  main {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 24px; padding: 8px 0;
+  }
+  .stage {
+    position: relative;
+    width: min(78vmin, 420px);
+    aspect-ratio: 1 / 1;
+    display: grid; place-items: center;
+  }
+  .halo, .circle {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+  }
+  .halo {
+    background: radial-gradient(circle at 50% 50%,
+      rgba(124,198,255,0.22), rgba(167,139,250,0.10) 45%, transparent 70%);
+    filter: blur(8px);
+    transform: scale(0.45);
+    transition: transform var(--phase-ms, 1000ms) cubic-bezier(.45,.05,.4,1);
+    opacity: .9;
+  }
+  .circle {
+    background: radial-gradient(circle at 30% 30%, #ffffff22, #ffffff04 45%, transparent 70%),
+                linear-gradient(135deg, #7cc6ff, #a78bfa);
+    box-shadow:
+      0 0 60px rgba(124,198,255,0.35),
+      inset 0 0 40px rgba(255,255,255,0.15);
+    transform: scale(0.45);
+    transition: transform var(--phase-ms, 1000ms) cubic-bezier(.45,.05,.4,1);
+  }
+  .stage.inhale .circle, .stage.inhale .halo { transform: scale(1); }
+  .stage.exhale .circle, .stage.exhale .halo { transform: scale(0.45); }
+  .stage.hold .circle, .stage.hold .halo { /* hold current scale */ }
+  .label {
+    position: relative; z-index: 2;
+    text-align: center; color: #0c1226;
+    mix-blend-mode: screen;
+  }
+  .cue {
+    font-size: clamp(22px, 5.5vmin, 34px);
+    font-weight: 700; letter-spacing: .02em;
+    color: #eaf2ff;
+    text-shadow: 0 1px 10px rgba(0,0,0,.35);
+  }
+  .count {
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(48px, 14vmin, 96px);
+    font-weight: 300; color: #ffffff;
+    text-shadow: 0 2px 20px rgba(0,0,0,.4);
+  }
+  .controls {
+    width: 100%; max-width: 460px;
+    display: grid; gap: 12px;
+  }
+  .row {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--ring);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .row label { color: var(--muted); font-size: 14px; }
+  .row .value { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--fg); }
+  input[type="range"] {
+    grid-column: 1 / -1;
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 28px; background: transparent;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; margin-top: -10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+  }
+  .toggle {
+    position: relative; width: 46px; height: 28px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 999px; transition: background .2s;
+    flex: none;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; transition: left .2s;
+  }
+  input[type="checkbox"] { display: none; }
+  input[type="checkbox"]:checked + .toggle { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  input[type="checkbox"]:checked + .toggle::after { left: 21px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button {
+    appearance: none; -webkit-appearance: none;
+    border: 1px solid var(--ring);
+    background: rgba(255,255,255,0.06);
+    color: var(--fg);
+    padding: 14px 16px;
+    border-radius: 14px;
+    font: inherit; font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #0b1020; border-color: transparent;
+  }
+  button:active { transform: translateY(1px); }
+  .presets {
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .chip {
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--ring);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .chip.active { color: #0b1020; background: #eaf2ff; border-color: transparent; }
+  footer {
+    text-align: center; color: var(--muted); font-size: 12px;
+    padding-top: 8px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Coherent Breathwork</h1>
+    <div class="timer" id="timer">00:00</div>
+  </header>
+
+  <main>
+    <div class="stage" id="stage">
+      <div class="halo"></div>
+      <div class="circle"></div>
+      <div class="label">
+        <div class="cue" id="cue">Ready</div>
+        <div class="count" id="count">—</div>
+      </div>
+    </div>
+
+    <div class="controls" id="controls">
+      <div class="presets" id="presets">
+        <button class="chip" data-bpm="6" data-hold="0">6 bpm · 5/5</button>
+        <button class="chip active" data-bpm="5.5" data-hold="0">5.5 bpm · 5.5/5.5</button>
+        <button class="chip" data-bpm="5" data-hold="0">5 bpm · 6/6</button>
+        <button class="chip" data-bpm="4" data-hold="0">4 bpm · 7.5/7.5</button>
+        <button class="chip" data-bpm="6" data-hold="2.5">Box · 2.5s</button>
+      </div>
+
+      <div class="row">
+        <label for="bpm">Breaths per minute</label>
+        <span class="value" id="bpmValue">5.5</span>
+        <input id="bpm" type="range" min="3" max="8" step="0.5" value="5.5" />
+      </div>
+      <div class="row">
+        <label for="hold">Hold between phases (seconds)</label>
+        <span class="value" id="holdValue">0</span>
+        <input id="hold" type="range" min="0" max="6" step="0.5" value="0" />
+      </div>
+      <div class="row">
+        <label for="duration">Session length (minutes)</label>
+        <span class="value" id="durationValue">5</span>
+        <input id="duration" type="range" min="1" max="30" step="1" value="5" />
+      </div>
+      <div class="row">
+        <label for="sound">Soft chime cue</label>
+        <input id="sound" type="checkbox" />
+        <span class="toggle" aria-hidden="true"></span>
+      </div>
+      <div class="row">
+        <label for="haptic">Haptic pulse (if supported)</label>
+        <input id="haptic" type="checkbox" checked />
+        <span class="toggle" aria-hidden="true"></span>
+      </div>
+
+      <div class="buttons">
+        <button id="startBtn" class="primary">Start</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Tip: add to Home Screen via Share → Add to Home Screen to run fullscreen offline.
+  </footer>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const cue = document.getElementById('cue');
+  const count = document.getElementById('count');
+  const timerEl = document.getElementById('timer');
+
+  const bpmInput = document.getElementById('bpm');
+  const bpmValue = document.getElementById('bpmValue');
+  const holdInput = document.getElementById('hold');
+  const holdValue = document.getElementById('holdValue');
+  const durationInput = document.getElementById('duration');
+  const durationValue = document.getElementById('durationValue');
+  const soundInput = document.getElementById('sound');
+  const hapticInput = document.getElementById('haptic');
+
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const presets = document.getElementById('presets');
+
+  let running = false;
+  let timeoutId = null;
+  let rafId = null;
+  let sessionStart = 0;
+  let sessionEnd = 0;
+  let phaseStart = 0;
+  let phaseDurMs = 0;
+  let currentPhase = 'idle';
+  let wakeLock = null;
+  let audioCtx = null;
+
+  const fmt = (sec) => {
+    sec = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  const reflectInputs = () => {
+    bpmValue.textContent = Number(bpmInput.value).toString();
+    holdValue.textContent = Number(holdInput.value).toString();
+    durationValue.textContent = Number(durationInput.value).toString();
+  };
+  ['input', 'change'].forEach(ev => {
+    bpmInput.addEventListener(ev, reflectInputs);
+    holdInput.addEventListener(ev, reflectInputs);
+    durationInput.addEventListener(ev, reflectInputs);
+  });
+  reflectInputs();
+
+  presets.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    for (const c of presets.querySelectorAll('.chip')) c.classList.remove('active');
+    btn.classList.add('active');
+    bpmInput.value = btn.dataset.bpm;
+    holdInput.value = btn.dataset.hold;
+    reflectInputs();
+  });
+
+  const beep = (freq = 528, dur = 0.18, gain = 0.04) => {
+    if (!soundInput.checked) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    } catch (_) { /* ignore */ }
+  };
+
+  const vibrate = (pattern) => {
+    if (!hapticInput.checked) return;
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  };
+
+  const requestWakeLock = async () => {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener?.('release', () => { /* no-op */ });
+      }
+    } catch (_) { /* ignore */ }
+  };
+  const releaseWakeLock = async () => {
+    try { await wakeLock?.release?.(); } catch (_) {}
+    wakeLock = null;
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (running && document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  const setPhase = (name, durMs) => {
+    currentPhase = name;
+    phaseStart = performance.now();
+    phaseDurMs = durMs;
+    stage.classList.remove('inhale', 'exhale', 'hold');
+    stage.style.setProperty('--phase-ms', durMs + 'ms');
+    if (name === 'inhale') {
+      stage.classList.add('inhale');
+      cue.textContent = 'Inhale';
+      beep(660, 0.14, 0.035);
+      vibrate(30);
+    } else if (name === 'exhale') {
+      stage.classList.add('exhale');
+      cue.textContent = 'Exhale';
+      beep(440, 0.16, 0.035);
+      vibrate(30);
+    } else if (name === 'holdIn' || name === 'holdOut') {
+      stage.classList.add('hold');
+      cue.textContent = 'Hold';
+    }
+  };
+
+  const scheduleNext = (phases, idx) => {
+    if (!running) return;
+    if (performance.now() >= sessionEnd) { finish(); return; }
+    const { name, ms } = phases[idx];
+    if (ms > 0) setPhase(name, ms);
+    timeoutId = setTimeout(() => scheduleNext(phases, (idx + 1) % phases.length), ms);
+  };
+
+  const tick = () => {
+    if (!running) return;
+    const now = performance.now();
+    const elapsedSession = (now - sessionStart) / 1000;
+    const remaining = Math.max(0, (sessionEnd - now) / 1000);
+    timerEl.textContent = fmt(remaining);
+
+    if (currentPhase === 'inhale' || currentPhase === 'exhale') {
+      const elapsed = (now - phaseStart) / 1000;
+      const total = phaseDurMs / 1000;
+      const left = Math.max(0, total - elapsed);
+      count.textContent = left.toFixed(1);
+    } else if (currentPhase === 'holdIn' || currentPhase === 'holdOut') {
+      const elapsed = (now - phaseStart) / 1000;
+      const total = phaseDurMs / 1000;
+      const left = Math.max(0, total - elapsed);
+      count.textContent = left.toFixed(1);
+    }
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const start = async () => {
+    if (running) return;
+    const bpm = Number(bpmInput.value);
+    const hold = Number(holdInput.value);
+    const mins = Number(durationInput.value);
+
+    const cycleSec = 60 / bpm;
+    const breathSec = Math.max(1, cycleSec / 2 - hold);
+    const inhaleMs = Math.round(breathSec * 1000);
+    const exhaleMs = Math.round(breathSec * 1000);
+    const holdMs = Math.round(hold * 1000);
+
+    const phases = [
+      { name: 'inhale',  ms: inhaleMs },
+      ...(holdMs > 0 ? [{ name: 'holdIn', ms: holdMs }] : []),
+      { name: 'exhale',  ms: exhaleMs },
+      ...(holdMs > 0 ? [{ name: 'holdOut', ms: holdMs }] : []),
+    ];
+
+    running = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    sessionStart = performance.now();
+    sessionEnd = sessionStart + mins * 60 * 1000;
+
+    try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    await requestWakeLock();
+
+    scheduleNext(phases, 0);
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const finish = () => {
+    stop();
+    cue.textContent = 'Done';
+    count.textContent = '✓';
+    beep(528, 0.4, 0.05);
+    setTimeout(() => beep(792, 0.4, 0.05), 250);
+    vibrate([60, 80, 60]);
+  };
+
+  const stop = () => {
+    running = false;
+    clearTimeout(timeoutId); timeoutId = null;
+    cancelAnimationFrame(rafId); rafId = null;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    stage.classList.remove('inhale', 'exhale', 'hold');
+    if (cue.textContent !== 'Done') {
+      cue.textContent = 'Paused';
+      count.textContent = '—';
+    }
+    timerEl.textContent = '00:00';
+    releaseWakeLock();
+  };
+
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+
+  // Prevent iOS double-tap zoom on buttons
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+})();
+</script>
+</body>
+</html>
