@@ -7,20 +7,31 @@ URL='https://www.amazon.in/gp/product/B07TNVBLNT'
 headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/86.0.4240.75 Safari/537.36"}
 
 def check_price():
- page = requests.get(URL, headers=headers)
+    page = requests.get(URL, headers=headers)
+    soup = BeautifulSoup(page.content, 'html.parser')
 
- soup =BeautifulSoup(page.content, 'html.parser')
+    title_el = soup.find(id="productTitle")
+    price_el = soup.find(id="priceblock_dealprice") or soup.find(id="priceblock_ourprice")
 
- title = soup.find(id="productTitle").get_text()
- price = soup.find(id="priceblock_dealprice").get_text()
- converted_price = float(price[2:7].replace(",",""))  
+    if not title_el or not price_el:
+        print("Could not find product title or price on page.")
+        return
 
- if(converted_price < 9000.00):
-    send_mail()
+    title = title_el.get_text()
+    price = price_el.get_text()
 
- print(price)
- print(title.strip())
- print(converted_price)
+    try:
+        converted_price = float(price[2:7].replace(",", ""))
+    except ValueError:
+        print(f"Could not parse price: {price!r}")
+        return
+
+    print(title.strip())
+    print(price)
+    print(converted_price)
+
+    if converted_price < 9000.00:
+        send_mail()
 
 
 def send_mail():
@@ -45,6 +56,5 @@ def send_mail():
 
     server.quit()
 
-check_price()
-
-
+if __name__ == '__main__':
+    check_price()
